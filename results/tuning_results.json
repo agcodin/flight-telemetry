@@ -1,0 +1,107 @@
+{
+  "train_seeds": [
+    1,
+    16
+  ],
+  "held_out_seeds": [
+    101,
+    140
+  ],
+  "evaluations": 93,
+  "naive": {
+    "sigma_accel": 1.0,
+    "sigma_bias": 1.0,
+    "sigma_baro": 1.0,
+    "sigma_gps_alt": 1.0,
+    "sigma_gps_vel": 1.0
+  },
+  "tuned": {
+    "sigma_accel": 0.6093850777964899,
+    "sigma_bias": 0.00542554388416865,
+    "sigma_baro": 2.5725497979865684,
+    "sigma_gps_alt": 15.593713228877405,
+    "sigma_gps_vel": 0.5407113948697638
+  },
+  "oracle_noise1": {
+    "sigma_accel": 0.15,
+    "sigma_bias": 0.002,
+    "sigma_baro": 1.2,
+    "sigma_gps_alt": 3.0,
+    "sigma_gps_vel": 0.25
+  },
+  "results": {
+    "held_out_same_noise": {
+      "noise_scale": 1.0,
+      "baseline": {
+        "flights": 40,
+        "sequence_ok": 40,
+        "rmse_alt": 0.403,
+        "rmse_vel": 0.4223,
+        "max_alt": 1.697,
+        "max_vel": 2.41
+      },
+      "tuned": {
+        "flights": 40,
+        "sequence_ok": 40,
+        "rmse_alt": 0.2102,
+        "rmse_vel": 0.0552,
+        "max_alt": 0.865,
+        "max_vel": 1.357
+      },
+      "oracle": {
+        "flights": 40,
+        "sequence_ok": 40,
+        "rmse_alt": 0.2091,
+        "rmse_vel": 0.0574,
+        "max_alt": 1.204,
+        "max_vel": 1.353
+      }
+    },
+    "held_out_double_noise": {
+      "noise_scale": 2.0,
+      "baseline": {
+        "flights": 40,
+        "sequence_ok": 40,
+        "rmse_alt": 0.8039,
+        "rmse_vel": 0.8425,
+        "max_alt": 3.423,
+        "max_vel": 4.816
+      },
+      "tuned": {
+        "flights": 40,
+        "sequence_ok": 40,
+        "rmse_alt": 0.4136,
+        "rmse_vel": 0.0956,
+        "max_alt": 1.625,
+        "max_vel": 1.374
+      },
+      "oracle": {
+        "flights": 40,
+        "sequence_ok": 40,
+        "rmse_alt": 0.4056,
+        "rmse_vel": 0.0928,
+        "max_alt": 1.703,
+        "max_vel": 1.349
+      }
+    },
+    "train": {
+      "noise_scale": 1.0,
+      "baseline": {
+        "flights": 16,
+        "sequence_ok": 16,
+        "rmse_alt": 0.4208,
+        "rmse_vel": 0.4205,
+        "max_alt": 1.539,
+        "max_vel": 1.964
+      },
+      "tuned": {
+        "flights": 16,
+        "sequence_ok": 16,
+        "rmse_alt": 0.208,
+        "rmse_vel": 0.0587,
+        "max_alt": 0.802,
+        "max_vel": 1.427
+      }
+    }
+  }
+}

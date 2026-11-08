@@ -151,3 +151,41 @@ TEST(e2e_sensor_fault_before_arming_blocks_flight) {
     CHECK(r.transitions[0].reason == SafeReason::BaroTimeout);
   }
 }
+
+// ---- tuned parameters (params/tuned.txt, written by python/tune_estimator.py) ----
+#include <fstream>
+#include <sstream>
+
+namespace {
+// Stated bounds with the fitted parameters, harsh link. Measured worst case over
+// 40 held-out seeds was rmse 0.21 m / 0.055 m/s and max 0.86 m / 1.36 m/s.
+constexpr double kTunedRmseAlt = 0.4, kTunedRmseVel = 0.15, kTunedMaxAlt = 2.0, kTunedMaxVel = 3.0;
+
+EstimatorParams load_tuned() {
+  std::ifstream f(FT_TUNED_PARAMS_FILE);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  EstimatorParams p;
+  const bool ok = p.parse(ss.str());
+  CHECK(ok);
+  return p;
+}
+}  // namespace
+
+TEST(e2e_tuned_params_meet_tighter_bound_and_beat_naive) {
+  const EstimatorParams tuned = load_tuned();
+  double naive_alt = 0, naive_vel = 0, tuned_alt = 0, tuned_vel = 0;
+  for (std::uint64_t seed = 201; seed <= 210; ++seed) {  // seeds the fit never saw
+    auto c = base(seed);
+    const auto rn = run_flight(c);
+    c.pipeline.est = tuned;
+    const auto rt = run_flight(c);
+    CHECK(sequence_is(rt, kNominal));
+    CHECK(rt.err.rmse_alt < kTunedRmseAlt && rt.err.rmse_vel < kTunedRmseVel);
+    CHECK(rt.err.max_alt < kTunedMaxAlt && rt.err.max_vel < kTunedMaxVel);
+    naive_alt += rn.err.rmse_alt; naive_vel += rn.err.rmse_vel;
+    tuned_alt += rt.err.rmse_alt; tuned_vel += rt.err.rmse_vel;
+  }
+  CHECK(tuned_alt < naive_alt);
+  CHECK(tuned_vel < naive_vel);
+}

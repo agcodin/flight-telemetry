@@ -1,0 +1,6 @@
+# Fitted by python/tune_estimator.py on simulated flights, seeds 1..16
+sigma_accel=0.609385
+sigma_bias=0.00542554
+sigma_baro=2.57255
+sigma_gps_alt=15.5937
+sigma_gps_vel=0.540711

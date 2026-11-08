@@ -36,6 +36,7 @@ enable_testing()
 add_executable(ft_tests tests/test_main.cpp tests/test_packet.cpp tests/test_parser.cpp
   tests/test_fsm.cpp tests/test_estimator.cpp tests/test_e2e.cpp)
 target_link_libraries(ft_tests PRIVATE ft_core)
+target_compile_definitions(ft_tests PRIVATE FT_TUNED_PARAMS_FILE="${CMAKE_SOURCE_DIR}/params/tuned.txt")
 add_test(NAME unit COMMAND ft_tests)
 
 # Parser fuzzing: random-bytes harness always; libFuzzer entry point on request.
