@@ -35,18 +35,20 @@ FlightResult run_flight(const FlightConfig& cfg, const TraceSink& sink) {
     }
     pipe.step(tr.t, rx, tr.t >= cfg.arm_time_s);
 
-    if (pipe.cal_done() && pipe.est_time_us() && !tr.landed) {
+    if (pipe.cal_done() && pipe.est_time_us()) {
       const std::uint32_t us = *pipe.est_time_us();
       if (!scored_any || us != last_scored_us) {
         const auto idx = static_cast<std::size_t>(std::llround(us * 1e-6 / cfg.sim.dt));
         if (idx < truth_h.size()) {
           const double eh = pipe.kf().alt() - truth_h[idx];
           const double ev = pipe.kf().vel() - truth_v[idx];
-          sum_ah += eh * eh;
-          sum_vv += ev * ev;
-          res.err.max_alt = std::max(res.err.max_alt, std::fabs(eh));
-          res.err.max_vel = std::max(res.err.max_vel, std::fabs(ev));
-          ++res.err.samples;
+          if (tr.touchdown_t < 0) {  // the impact is not part of the scored flight
+            sum_ah += eh * eh;
+            sum_vv += ev * ev;
+            res.err.max_alt = std::max(res.err.max_alt, std::fabs(eh));
+            res.err.max_vel = std::max(res.err.max_vel, std::fabs(ev));
+            ++res.err.samples;
+          }
           if (sink) sink({us * 1e-6, truth_h[idx], truth_v[idx], pipe.kf().alt(), pipe.kf().vel(),
                           pipe.kf().bias(), pipe.mode()});
         }
@@ -55,7 +57,7 @@ FlightResult run_flight(const FlightConfig& cfg, const TraceSink& sink) {
       }
     }
 
-    if (tr.landed && res.truth_landed_s < 0) res.truth_landed_s = tr.t;
+    if (tr.touchdown_t >= 0 && res.truth_landed_s < 0) res.truth_landed_s = tr.touchdown_t;
     res.end_s = tr.t;
     if (res.truth_landed_s >= 0 && tr.t >= res.truth_landed_s + cfg.tail_s) break;
     if (tr.t >= cfg.max_time_s) break;

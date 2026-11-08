@@ -1,5 +1,6 @@
 #include "ft/sim.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -23,6 +24,12 @@ void TruthModel::step(double dt) {
     s_.launched = true;
   }
   if (s_.landed) return;
+  if (s_.touchdown_t >= 0) {  // constant deceleration to rest
+    s_.a = impact_decel_;
+    s_.v += s_.a * dt;
+    if (s_.v >= 0) { s_.v = 0; s_.a = 0; s_.landed = true; }
+    return;
+  }
   const double t_since = s_.t - p_.launch_s;
   if (t_since < p_.boost_s) {
     s_.a = p_.boost_accel;
@@ -41,8 +48,9 @@ void TruthModel::step(double dt) {
     s_.apogee_h = s_.h;
   }
   if (s_.h <= 0 && s_.v < 0) {
-    s_.h = 0; s_.v = 0; s_.a = 0;
-    s_.landed = true;
+    s_.h = 0;
+    s_.touchdown_t = s_.t;
+    impact_decel_ = -s_.v / p_.impact_s;
   }
 }
 
@@ -71,7 +79,8 @@ std::vector<std::vector<std::uint8_t>> SensorSim::step() {
     ImuData d{};
     d.ax = static_cast<float>(k * n.accel_sigma * rng_.normal());
     d.ay = static_cast<float>(k * n.accel_sigma * rng_.normal());
-    d.az = static_cast<float>(tr.a + kGravity + bias_ + k * n.accel_sigma * rng_.normal());
+    d.az = static_cast<float>(std::clamp(tr.a + kGravity + bias_ + k * n.accel_sigma * rng_.normal(),
+                                          -n.accel_range, n.accel_range));
     d.gx = static_cast<float>(k * n.gyro_sigma * rng_.normal());
     d.gy = static_cast<float>(k * n.gyro_sigma * rng_.normal());
     d.gz = static_cast<float>(k * n.gyro_sigma * rng_.normal());

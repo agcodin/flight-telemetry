@@ -33,6 +33,7 @@ add_executable(flight_sim apps/flight_sim.cpp)
 target_link_libraries(flight_sim PRIVATE ft_core)
 
 enable_testing()
-add_executable(ft_tests tests/test_main.cpp tests/test_packet.cpp tests/test_parser.cpp)
+add_executable(ft_tests tests/test_main.cpp tests/test_packet.cpp tests/test_parser.cpp
+  tests/test_fsm.cpp tests/test_estimator.cpp)
 target_link_libraries(ft_tests PRIVATE ft_core)
 add_test(NAME unit COMMAND ft_tests)

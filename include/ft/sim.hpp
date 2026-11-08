@@ -23,11 +23,13 @@ struct FlightProfile {
   double chute_delay_s = 2.0;  // free fall after apogee before the chute opens
   double terminal_v = -8.0;
   double chute_tau_s = 1.5;
+  double impact_s = 0.05;      // time to stop on touchdown (about 16 g from 8 m/s)
 };
 
 struct Truth {
   double t = 0, h = 0, v = 0, a = 0;  // a = true acceleration (up positive)
-  bool launched = false, landed = false;
+  bool launched = false, landed = false;  // landed = at rest after the impact
+  double touchdown_t = -1;                // first ground contact
   double apogee_t = -1, apogee_h = 0;
 };
 
@@ -41,11 +43,13 @@ class TruthModel {
   FlightProfile p_;
   Truth s_;
   bool burnout_ = false;
+  double impact_decel_ = 0;
 };
 
 struct NoiseConfig {
   double scale = 1.0;                 // multiplies every sigma below
   double accel_sigma = 0.15;          // m/s^2 per sample
+  double accel_range = 156.9;         // +-16 g saturation
   double accel_bias_init_sigma = 0.05;
   double accel_bias_walk = 0.002;     // m/s^2 / sqrt(s)
   double gyro_sigma = 0.01;

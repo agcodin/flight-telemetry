@@ -17,7 +17,7 @@ struct FsmConfig {
   double apogee_vel = 0.0;       // estimated vertical velocity at or below this
   double apogee_hold_s = 0.5;
   double landed_alt_m = 10.0;    // estimated height at or below this
-  double landed_speed = 1.0;     // and |velocity| below this
+  double landed_speed = 2.0;     // and |velocity| below this (descent under chute is ~8)
   double landed_hold_s = 2.0;
 };
 
