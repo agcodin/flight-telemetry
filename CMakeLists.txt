@@ -37,3 +37,15 @@ add_executable(ft_tests tests/test_main.cpp tests/test_packet.cpp tests/test_par
   tests/test_fsm.cpp tests/test_estimator.cpp tests/test_e2e.cpp)
 target_link_libraries(ft_tests PRIVATE ft_core)
 add_test(NAME unit COMMAND ft_tests)
+
+# Parser fuzzing: random-bytes harness always; libFuzzer entry point on request.
+add_executable(parser_fuzz fuzz/parser_fuzz.cpp)
+target_link_libraries(parser_fuzz PRIVATE ft_core)
+add_test(NAME fuzz_smoke COMMAND parser_fuzz 5000 1)
+if(FT_LIBFUZZER)
+  add_executable(parser_libfuzzer fuzz/parser_fuzz.cpp)
+  target_compile_definitions(parser_libfuzzer PRIVATE FT_LIBFUZZER)
+  target_compile_options(parser_libfuzzer PRIVATE -fsanitize=fuzzer,address,undefined)
+  target_link_options(parser_libfuzzer PRIVATE -fsanitize=fuzzer,address,undefined)
+  target_link_libraries(parser_libfuzzer PRIVATE ft_core)
+endif()
