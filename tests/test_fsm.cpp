@@ -204,3 +204,33 @@ TEST(fsm_full_nominal_sequence_is_logged_in_order) {
   CHECK(log.size() == 5);
   for (std::size_t i = 0; i < log.size() && i < 5; ++i) CHECK(log[i].to == want[i]);
 }
+
+TEST(fsm_abort_command_goes_safe_from_every_flight_mode) {
+  for (Mode m : {Mode::Preflight, Mode::Armed, Mode::Boost, Mode::Coast, Mode::Descent}) {
+    Rig r = rig_in(m);
+    CHECK(r.mode() == m);
+    r.in.abort_cmd = true;
+    r.run(0.02);
+    CHECK(r.mode() == Mode::Safe);
+    CHECK(r.fsm.safe_reason() == SafeReason::Abort);
+  }
+}
+
+TEST(fsm_abort_wins_over_simultaneous_fault_and_blocks_reset) {
+  Rig r = rig_in(Mode::Boost);
+  r.in.abort_cmd = true; r.in.imu_timeout = true;
+  r.run(0.02);
+  CHECK(r.fsm.safe_reason() == SafeReason::Abort);
+  r.in.imu_timeout = false; r.in.reset_cmd = true; r.in.alt = 0; r.in.vel = 0; r.in.arm_cmd = false;
+  r.run(0.1);
+  CHECK(r.mode() == Mode::Safe);  // abort still held
+  r.in.abort_cmd = false; r.run(0.05);
+  CHECK(r.mode() == Mode::Preflight);
+}
+
+TEST(fsm_abort_ignored_after_landing) {
+  Rig r = rig_in(Mode::Descent);
+  r.in.alt = 0; r.in.vel = 0; r.run(2.5);
+  r.in.abort_cmd = true; r.run(0.1);
+  CHECK(r.mode() == Mode::Landed);
+}

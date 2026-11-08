@@ -189,3 +189,64 @@ TEST(e2e_tuned_params_meet_tighter_bound_and_beat_naive) {
   CHECK(tuned_alt < naive_alt);
   CHECK(tuned_vel < naive_vel);
 }
+
+// ---- second flight profile: abort in BOOST and sensor loss in COAST ----
+// An abort changes the mode only. The simulated vehicle keeps flying the same profile.
+
+namespace {
+void expect_exact(const FlightResult& r, std::initializer_list<Mode> want, SafeReason why, double t_lo, double t_hi) {
+  CHECK(sequence_is(r, want));
+  if (r.transitions.empty()) return;
+  const auto& last = r.transitions.back();
+  CHECK(last.to == Mode::Safe);
+  CHECK(last.reason == why);
+  CHECK(last.t >= t_lo && last.t <= t_hi);
+}
+}  // namespace
+
+TEST(e2e_abort_during_boost_sequence) {
+  for (std::uint64_t seed = 1; seed <= 5; ++seed) {
+    auto c = base(seed);
+    c.abort_time_s = 7.0;  // launch at 6.0, burnout at 8.5
+    const auto r = run_flight(c);
+    expect_exact(r, {Mode::Armed, Mode::Boost, Mode::Safe}, SafeReason::Abort, 7.0, 7.02);
+  }
+}
+
+TEST(e2e_abort_on_pad_sequence) {
+  auto c = base(1);
+  c.abort_time_s = 4.5;  // armed, not yet launched
+  expect_exact(run_flight(c), {Mode::Armed, Mode::Safe}, SafeReason::Abort, 4.5, 4.52);
+}
+
+TEST(e2e_abort_command_after_landing_is_ignored) {
+  auto c = base(1);
+  c.abort_time_s = 192.5;  // after the touchdown at ~188 s and LANDED at ~190 s
+  c.tail_s = 8.0;
+  CHECK(sequence_is(run_flight(c), kNominal));
+}
+
+TEST(e2e_imu_dropout_during_coast_full_sequence) {
+  for (std::uint64_t seed = 1; seed <= 5; ++seed) {
+    auto c = base(seed);
+    c.sim.fault = {Sensor::Imu, FaultKind::Dropout, 15.0, 3.0};  // burnout 8.5, apogee 23.8
+    const auto r = run_flight(c);
+    // 0.5 s watchdog. The harsh link can add up to a few lost packets of delay.
+    expect_exact(r, {Mode::Armed, Mode::Boost, Mode::Coast, Mode::Safe}, SafeReason::ImuTimeout, 15.4, 15.9);
+  }
+}
+
+TEST(e2e_baro_dropout_during_coast_full_sequence) {
+  auto c = base(2);
+  c.sim.fault = {Sensor::Baro, FaultKind::Dropout, 15.0, 5.0};
+  expect_exact(run_flight(c), {Mode::Armed, Mode::Boost, Mode::Coast, Mode::Safe}, SafeReason::BaroTimeout, 15.9, 16.4);
+}
+
+TEST(e2e_sensor_recovers_after_coast_dropout_shorter_than_watchdog) {
+  auto c = base(3);
+  c.sim.fault = {Sensor::Imu, FaultKind::Dropout, 15.0, 0.3};
+  const auto r = run_flight(c);
+  CHECK(sequence_is(r, kNominal));
+  // Before advance_to() existed, baro updates hit a stale state during this gap and the error reached 5 to 7 m.
+  CHECK(r.err.max_alt < 2.5 && r.err.max_vel < 3.0);
+}
