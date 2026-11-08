@@ -20,9 +20,17 @@ endif()
 
 add_library(ft_core
   src/packet.cpp
-  src/parser.cpp)
+  src/parser.cpp
+  src/sim.cpp
+  src/estimator.cpp
+  src/fsm.cpp
+  src/pipeline.cpp
+  src/flight.cpp)
 target_include_directories(ft_core PUBLIC include)
 target_link_libraries(ft_core PUBLIC ft_warnings)
+
+add_executable(flight_sim apps/flight_sim.cpp)
+target_link_libraries(flight_sim PRIVATE ft_core)
 
 enable_testing()
 add_executable(ft_tests tests/test_main.cpp tests/test_packet.cpp tests/test_parser.cpp)
