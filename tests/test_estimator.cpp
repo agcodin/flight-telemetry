@@ -72,6 +72,9 @@ TEST(params_parse) {
   CHECK_NEAR(p.sigma_accel, 0.5, 1e-12);
   CHECK_NEAR(p.sigma_baro, 2.0, 1e-12);
   CHECK_NEAR(p.sigma_gps_vel, 0.1, 1e-12);
+  EstimatorParams c;
+  CHECK(c.parse("# fitted\nsigma_baro=3\n\n"));
+  CHECK_NEAR(c.sigma_baro, 3.0, 1e-12);
   EstimatorParams q;
   CHECK(!q.parse("nonsense=1"));
   CHECK(!q.parse("sigma_accel=abc"));

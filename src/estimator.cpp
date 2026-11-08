@@ -13,6 +13,8 @@ bool EstimatorParams::parse(const std::string& text) {
   std::istringstream in(s);
   std::string line;
   while (std::getline(in, line)) {
+    const auto first = line.find_first_not_of(" \t\r");
+    if (first != std::string::npos && line[first] == '#') continue;
     const auto eq = line.find('=');
     if (eq == std::string::npos) {
       if (line.find_first_not_of(" \t\r") == std::string::npos) continue;

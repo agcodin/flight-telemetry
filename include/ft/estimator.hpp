@@ -15,7 +15,7 @@ struct EstimatorParams {
   // Initial covariance after ground calibration (not tuned).
   double p0_alt = 1.0, p0_vel = 0.1, p0_bias = 0.05;
 
-  // Parses "key=value" pairs separated by commas or newlines. Unknown keys and
+  // Parses "key=value" pairs separated by commas or newlines; "#" starts a comment line. Unknown keys and
   // malformed values return false and leave *this partly updated.
   bool parse(const std::string& text);
 };
