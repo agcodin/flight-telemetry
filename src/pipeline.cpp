@@ -1,6 +1,7 @@
 #include "ft/pipeline.hpp"
 
 #include <cmath>
+#include <cstdlib>
 
 #include "ft/constants.hpp"
 #include "ft/sim.hpp"

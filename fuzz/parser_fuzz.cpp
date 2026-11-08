@@ -4,6 +4,7 @@
 //    correct CRC (so the field and sequence logic is reached, not just the CRC reject).
 //  * -DFT_LIBFUZZER: LLVMFuzzerTestOneInput for libFuzzer.
 // Intended to run under ASan + UBSan (cmake -DFT_SANITIZE=ON).
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
