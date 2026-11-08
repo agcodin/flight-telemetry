@@ -1,0 +1,47 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build -j 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (ASan + UBSan)
+        run: cmake -S . -B build-asan -DFT_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build build-asan -j 2
+      - name: Unit, end-to-end and fuzz smoke tests
+        run: ctest --test-dir build-asan --output-on-failure
+      - name: Longer random-bytes fuzz run
+        run: ./build-asan/parser_fuzz 30000 7
+
+  tuning:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy
+      - name: Build flight_sim
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 2 --target flight_sim
+      - name: Re-run the tuning (writes to temp files, repo copies untouched)
+        run: python3 python/tune_estimator.py --bin build/flight_sim --out "$RUNNER_TEMP/tuned.txt" --results "$RUNNER_TEMP/results.json"
