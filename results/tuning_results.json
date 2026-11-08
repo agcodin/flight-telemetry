@@ -7,7 +7,7 @@
     101,
     140
   ],
-  "evaluations": 93,
+  "evaluations": 124,
   "naive": {
     "sigma_accel": 1.0,
     "sigma_bias": 1.0,
@@ -16,11 +16,11 @@
     "sigma_gps_vel": 1.0
   },
   "tuned": {
-    "sigma_accel": 0.6093850777964899,
-    "sigma_bias": 0.00542554388416865,
-    "sigma_baro": 2.5725497979865684,
-    "sigma_gps_alt": 15.593713228877405,
-    "sigma_gps_vel": 0.5407113948697638
+    "sigma_accel": 0.56796220976707,
+    "sigma_bias": 0.005652118597810239,
+    "sigma_baro": 2.4209111024426386,
+    "sigma_gps_alt": 13.495468189051554,
+    "sigma_gps_vel": 0.5395152704207608
   },
   "oracle_noise1": {
     "sigma_accel": 0.15,
@@ -35,26 +35,26 @@
       "baseline": {
         "flights": 40,
         "sequence_ok": 40,
-        "rmse_alt": 0.403,
-        "rmse_vel": 0.4223,
-        "max_alt": 1.697,
-        "max_vel": 2.41
+        "rmse_alt": 0.4012,
+        "rmse_vel": 0.4205,
+        "max_alt": 1.684,
+        "max_vel": 2.403
       },
       "tuned": {
         "flights": 40,
         "sequence_ok": 40,
-        "rmse_alt": 0.2102,
-        "rmse_vel": 0.0552,
-        "max_alt": 0.865,
-        "max_vel": 1.357
+        "rmse_alt": 0.2077,
+        "rmse_vel": 0.052,
+        "max_alt": 0.846,
+        "max_vel": 1.376
       },
       "oracle": {
         "flights": 40,
         "sequence_ok": 40,
-        "rmse_alt": 0.2091,
-        "rmse_vel": 0.0574,
+        "rmse_alt": 0.2062,
+        "rmse_vel": 0.0535,
         "max_alt": 1.204,
-        "max_vel": 1.353
+        "max_vel": 1.379
       }
     },
     "held_out_double_noise": {
@@ -62,26 +62,26 @@
       "baseline": {
         "flights": 40,
         "sequence_ok": 40,
-        "rmse_alt": 0.8039,
-        "rmse_vel": 0.8425,
-        "max_alt": 3.423,
-        "max_vel": 4.816
+        "rmse_alt": 0.8025,
+        "rmse_vel": 0.8409,
+        "max_alt": 3.414,
+        "max_vel": 4.806
       },
       "tuned": {
         "flights": 40,
         "sequence_ok": 40,
-        "rmse_alt": 0.4136,
-        "rmse_vel": 0.0956,
-        "max_alt": 1.625,
-        "max_vel": 1.374
+        "rmse_alt": 0.4113,
+        "rmse_vel": 0.0931,
+        "max_alt": 1.692,
+        "max_vel": 1.393
       },
       "oracle": {
         "flights": 40,
         "sequence_ok": 40,
-        "rmse_alt": 0.4056,
-        "rmse_vel": 0.0928,
+        "rmse_alt": 0.4032,
+        "rmse_vel": 0.0903,
         "max_alt": 1.703,
-        "max_vel": 1.349
+        "max_vel": 1.37
       }
     },
     "train": {
@@ -89,18 +89,18 @@
       "baseline": {
         "flights": 16,
         "sequence_ok": 16,
-        "rmse_alt": 0.4208,
-        "rmse_vel": 0.4205,
-        "max_alt": 1.539,
-        "max_vel": 1.964
+        "rmse_alt": 0.4206,
+        "rmse_vel": 0.4197,
+        "max_alt": 1.543,
+        "max_vel": 1.969
       },
       "tuned": {
         "flights": 16,
         "sequence_ok": 16,
-        "rmse_alt": 0.208,
-        "rmse_vel": 0.0587,
-        "max_alt": 0.802,
-        "max_vel": 1.427
+        "rmse_alt": 0.2076,
+        "rmse_vel": 0.0565,
+        "max_alt": 0.811,
+        "max_vel": 1.447
       }
     }
   }

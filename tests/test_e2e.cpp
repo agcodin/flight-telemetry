@@ -158,7 +158,7 @@ TEST(e2e_sensor_fault_before_arming_blocks_flight) {
 
 namespace {
 // Stated bounds with the fitted parameters, harsh link. Measured worst case over
-// 40 held-out seeds was rmse 0.21 m / 0.055 m/s and max 0.86 m / 1.36 m/s.
+// 40 held-out seeds (101..140) was rmse 0.208 m / 0.052 m/s and max 0.85 m / 1.38 m/s.
 constexpr double kTunedRmseAlt = 0.4, kTunedRmseVel = 0.15, kTunedMaxAlt = 2.0, kTunedMaxVel = 3.0;
 
 EstimatorParams load_tuned() {

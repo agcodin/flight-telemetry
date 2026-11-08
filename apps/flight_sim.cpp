@@ -1,6 +1,6 @@
 // Runs simulated flights and prints results.
 //   flight_sim [--seed N] [--noise S] [--channel clean|harsh] [--params FILE|k=v,...]
-//              [--trace out.csv] [--eval FIRST LAST]
+//              [--trace out.csv] [--eval FIRST LAST [--per-flight]]
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
   cfg.channel = ChannelConfig::harsh();
   std::string trace_path;
   std::uint64_t first = 0, last = 0;
-  bool eval = false;
+  bool eval = false, per_flight = false;
 
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -63,6 +63,7 @@ int main(int argc, char** argv) {
       if (!load_params(argv[++i], cfg.pipeline.est)) { std::cerr << "bad --params\n"; return 2; }
     }
     else if (a == "--trace") { need(1); trace_path = argv[++i]; }
+    else if (a == "--per-flight") per_flight = true;
     else if (a == "--eval") { need(2); eval = true; first = std::stoull(argv[++i]); last = std::stoull(argv[++i]); }
     else { std::cerr << "unknown argument " << a << "\n"; return 2; }
   }
@@ -73,6 +74,10 @@ int main(int argc, char** argv) {
     for (std::uint64_t s = first; s <= last; ++s) {
       cfg.sim.seed = s;
       const auto r = run_flight(cfg);
+      if (per_flight)
+        std::printf("FLIGHT seed=%llu rmse_alt=%.4f rmse_vel=%.4f max_alt=%.3f max_vel=%.3f sequence_ok=%d\n",
+                    static_cast<unsigned long long>(s), r.err.rmse_alt, r.err.rmse_vel, r.err.max_alt,
+                    r.err.max_vel, full_sequence(r) ? 1 : 0);
       sa += r.err.rmse_alt * r.err.rmse_alt;
       sv += r.err.rmse_vel * r.err.rmse_vel;
       ma = std::max(ma, r.err.max_alt);

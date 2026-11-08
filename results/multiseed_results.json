@@ -1,0 +1,166 @@
+{
+  "held_out_seeds": [
+    101,
+    140
+  ],
+  "replicates": 5,
+  "fits": [
+    {
+      "train_seeds": [
+        1001,
+        1016
+      ],
+      "params": {
+        "sigma_accel": 0.06548268508825761,
+        "sigma_bias": 0.014252846959781537,
+        "sigma_baro": 4.958360257438148,
+        "sigma_gps_alt": 14.136863922998888,
+        "sigma_gps_vel": 1.0360162320571495
+      }
+    },
+    {
+      "train_seeds": [
+        2001,
+        2016
+      ],
+      "params": {
+        "sigma_accel": 0.5392091244686928,
+        "sigma_bias": 0.002149949648516867,
+        "sigma_baro": 2.4382236777112345,
+        "sigma_gps_alt": 15.723394802484677,
+        "sigma_gps_vel": 0.6624756250570578
+      }
+    },
+    {
+      "train_seeds": [
+        3001,
+        3016
+      ],
+      "params": {
+        "sigma_accel": 0.8913502635640015,
+        "sigma_bias": 0.0016974265230154067,
+        "sigma_baro": 3.918379846005427,
+        "sigma_gps_alt": 15.37386496767841,
+        "sigma_gps_vel": 0.9475234390711168
+      }
+    },
+    {
+      "train_seeds": [
+        4001,
+        4016
+      ],
+      "params": {
+        "sigma_accel": 0.7076063332586081,
+        "sigma_bias": 0.001683603586331474,
+        "sigma_baro": 2.5408396461791707,
+        "sigma_gps_alt": 22.068700405972468,
+        "sigma_gps_vel": 0.5821163179438266
+      }
+    },
+    {
+      "train_seeds": [
+        5001,
+        5016
+      ],
+      "params": {
+        "sigma_accel": 0.39003812017202877,
+        "sigma_bias": 0.005193855013982316,
+        "sigma_baro": 2.2365367945327557,
+        "sigma_gps_alt": 57.87476760071299,
+        "sigma_gps_vel": 0.5163732435843693
+      }
+    }
+  ],
+  "summary": {
+    "rmse_alt": {
+      "baseline_pooled": 0.40122347669347563,
+      "baseline_per_flight_mean": 0.3964175,
+      "baseline_per_flight_std": 0.06270356750779917,
+      "oracle_pooled": 0.20615507148746062,
+      "tuned_pooled_mean": 0.2061890686270383,
+      "tuned_pooled_std_across_fits": 0.001963010670655618,
+      "tuned_pooled_min": 0.20325582033486767,
+      "tuned_pooled_max": 0.20875476461628367,
+      "tuned_per_flight_mean": 0.1958775,
+      "tuned_per_flight_std": 0.0645745235305378,
+      "improvement_pct_per_fit": [
+        48.628892040219164,
+        48.492899606896366,
+        49.34099519551548,
+        48.61635825259973,
+        47.97045119676112
+      ]
+    },
+    "rmse_vel": {
+      "baseline_pooled": 0.42054696259752017,
+      "baseline_per_flight_mean": 0.4201975,
+      "baseline_per_flight_std": 0.017359213728796914,
+      "oracle_pooled": 0.05346681914982413,
+      "tuned_pooled_mean": 0.05384262365837541,
+      "tuned_pooled_std_across_fits": 0.0012731003409748097,
+      "tuned_pooled_min": 0.05197673999011481,
+      "tuned_pooled_max": 0.05554439215618441,
+      "tuned_per_flight_mean": 0.0506705,
+      "tuned_per_flight_std": 0.018289277407553647,
+      "improvement_pct_per_fit": [
+        87.1761445240313,
+        87.13609614888568,
+        86.79234494689656,
+        87.23973793444645,
+        87.6406811574434
+      ]
+    },
+    "max_alt_worst_per_fit": [
+      1.043,
+      0.925,
+      0.973,
+      0.814,
+      0.898
+    ],
+    "max_vel_worst_per_fit": [
+      1.365,
+      1.37,
+      1.371,
+      1.379,
+      1.373
+    ],
+    "baseline_worst": {
+      "max_alt": 1.684,
+      "max_vel": 2.403
+    },
+    "sequence_ok_flights": {
+      "baseline": 40,
+      "oracle": 40,
+      "tuned": [
+        40,
+        40,
+        40,
+        40,
+        40
+      ],
+      "per": 40
+    },
+    "fitted_params_mean_std": {
+      "sigma_accel": [
+        0.5187373053103178,
+        0.3150135920735208
+      ],
+      "sigma_bias": [
+        0.00499553634632552,
+        0.005377753265910137
+      ],
+      "sigma_baro": [
+        3.218468044373347,
+        1.177842512850091
+      ],
+      "sigma_gps_alt": [
+        25.035518339969485,
+        18.614927876753676
+      ],
+      "sigma_gps_vel": [
+        0.748900971542704,
+        0.22980516904982803
+      ]
+    }
+  }
+}
