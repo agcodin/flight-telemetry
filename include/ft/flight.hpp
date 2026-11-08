@@ -12,6 +12,7 @@ struct FlightConfig {
   ChannelConfig channel;
   PipelineConfig pipeline;
   double arm_time_s = 3.5;   // operator arm command goes high at this time
+  double abort_time_s = -1;  // abort command goes high at this time (negative = never)
   double tail_s = 5.0;       // keep running this long after the vehicle touches down
   double max_time_s = 600.0;
 };

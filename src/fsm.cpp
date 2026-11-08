@@ -25,6 +25,7 @@ const char* to_string(SafeReason r) {
     case SafeReason::ImuTimeout: return "imu_timeout";
     case SafeReason::BaroTimeout: return "baro_timeout";
     case SafeReason::BadData: return "bad_data";
+    case SafeReason::Abort: return "abort";
   }
   return "?";
 }
@@ -45,9 +46,9 @@ void FlightFsm::go(Mode to, double t, SafeReason r) {
 Mode FlightFsm::update(const FsmInput& in) {
   const bool fault = in.imu_timeout || in.baro_timeout || in.bad_data;
 
-  if (mode_ != Mode::Landed && mode_ != Mode::Safe && fault) {
+  if (mode_ != Mode::Landed && mode_ != Mode::Safe && (fault || in.abort_cmd)) {
     go(Mode::Safe, in.t,
-       in.imu_timeout ? SafeReason::ImuTimeout
+       in.abort_cmd ? SafeReason::Abort : in.imu_timeout ? SafeReason::ImuTimeout
                       : in.baro_timeout ? SafeReason::BaroTimeout : SafeReason::BadData);
     return mode_;
   }
@@ -77,7 +78,7 @@ Mode FlightFsm::update(const FsmInput& in) {
     case Mode::Landed:
       break;
     case Mode::Safe:
-      if (in.reset_cmd && !fault && in.alt <= cfg_.landed_alt_m && std::fabs(in.vel) < cfg_.landed_speed)
+      if (in.reset_cmd && !fault && !in.abort_cmd && in.alt <= cfg_.landed_alt_m && std::fabs(in.vel) < cfg_.landed_speed)
         go(Mode::Preflight, in.t);
       break;
   }

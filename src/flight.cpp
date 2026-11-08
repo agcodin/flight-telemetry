@@ -33,7 +33,8 @@ FlightResult run_flight(const FlightConfig& cfg, const TraceSink& sink) {
       res.bytes_sent += f.size();
       chan.transmit(f, rx);
     }
-    pipe.step(tr.t, rx, tr.t >= cfg.arm_time_s);
+    pipe.step(tr.t, rx, tr.t >= cfg.arm_time_s, false,
+              cfg.abort_time_s >= 0 && tr.t >= cfg.abort_time_s);
 
     if (pipe.cal_done() && pipe.est_time_us()) {
       const std::uint32_t us = *pipe.est_time_us();

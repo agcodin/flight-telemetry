@@ -33,7 +33,8 @@ class Pipeline {
  public:
   explicit Pipeline(PipelineConfig cfg = {});
   // Call every tick, with the bytes received since the last call (may be empty).
-  void step(double now_s, std::span<const std::uint8_t> rx, bool arm_cmd, bool reset_cmd = false);
+  void step(double now_s, std::span<const std::uint8_t> rx, bool arm_cmd, bool reset_cmd = false,
+            bool abort_cmd = false);
 
   Mode mode() const { return fsm_.mode(); }
   const FlightFsm& fsm() const { return fsm_; }
@@ -49,6 +50,9 @@ class Pipeline {
   void on_baro(const Packet&, const BaroData&, double now);
   void on_gps(const Packet&, const GpsData&);
   void finish_calibration();
+  // Carry the filter forward to a measurement timestamp using the last IMU force, so that
+  // baro/GPS updates are never applied to a state that is stale because IMU packets were lost.
+  void advance_to(std::uint32_t t_us);
 
   PipelineConfig cfg_;
   Parser parser_;
@@ -69,6 +73,7 @@ class Pipeline {
 
   std::optional<std::uint32_t> est_t_us_;
   double force_ema_ = 9.80665;
+  double last_force_ = 9.80665;
 };
 
 }  // namespace ft

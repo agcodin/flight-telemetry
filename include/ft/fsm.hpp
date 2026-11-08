@@ -5,7 +5,7 @@
 namespace ft {
 
 enum class Mode { Preflight, Armed, Boost, Coast, Descent, Landed, Safe };
-enum class SafeReason { None, ImuTimeout, BaroTimeout, BadData };
+enum class SafeReason { None, ImuTimeout, BaroTimeout, BadData, Abort };
 const char* to_string(Mode m);
 const char* to_string(SafeReason r);
 
@@ -26,6 +26,7 @@ struct FsmInput {
   bool cal_done = false;       // ground calibration finished
   bool arm_cmd = false;        // level: operator wants the vehicle armed
   bool reset_cmd = false;      // level: operator wants SAFE cleared
+  bool abort_cmd = false;      // level: operator or range safety demands SAFE
   bool imu_timeout = false, baro_timeout = false, bad_data = false;
   double alt = 0, vel = 0;     // estimator output
   double specific_force = 9.80665;  // filtered IMU "up" axis, m/s^2
@@ -45,7 +46,7 @@ struct Transition {
 //   BOOST     -> COAST   specific force < burnout_accel_g * g
 //   COAST     -> DESCENT estimated velocity <= apogee_vel
 //   DESCENT   -> LANDED  alt <= landed_alt_m && |vel| < landed_speed
-//   any but LANDED/SAFE -> SAFE on IMU timeout, baro timeout or bad data
+//   any but LANDED/SAFE -> SAFE on abort command, IMU timeout, baro timeout or bad data
 //   SAFE      -> PREFLIGHT reset_cmd, healthy, and vehicle on the ground
 // LANDED and SAFE are latched. Faults after landing are ignored.
 class FlightFsm {

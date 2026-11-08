@@ -14,7 +14,8 @@ bool finite3(float a, float b, float c) { return std::isfinite(a) && std::isfini
 Pipeline::Pipeline(PipelineConfig cfg)
     : cfg_(cfg), kf_(cfg.est), fsm_(cfg.fsm) {}
 
-void Pipeline::step(double now, std::span<const std::uint8_t> rx, bool arm_cmd, bool reset_cmd) {
+void Pipeline::step(double now, std::span<const std::uint8_t> rx, bool arm_cmd, bool reset_cmd,
+                    bool abort_cmd) {
   if (!started_) { started_ = true; start_t_ = now; }
   for (const Packet& p : parser_.feed(rx)) {
     if (const auto* d = std::get_if<ImuData>(&p.data)) on_imu(p, *d, now);
@@ -29,6 +30,7 @@ void Pipeline::step(double now, std::span<const std::uint8_t> rx, bool arm_cmd, 
   in.cal_done = cal_done_;
   in.arm_cmd = arm_cmd;
   in.reset_cmd = reset_cmd;
+  in.abort_cmd = abort_cmd;
   in.imu_timeout = now - last_imu_rx_.value_or(start_t_) > cfg_.imu_timeout_s;
   in.baro_timeout = now - last_baro_rx_.value_or(start_t_) > cfg_.baro_timeout_s;
   in.bad_data = imu_bad_run_ >= cfg_.bad_data_limit || baro_bad_run_ >= cfg_.bad_data_limit;
@@ -52,17 +54,28 @@ void Pipeline::on_imu(const Packet& p, const ImuData& d, double now) {
     ++cal_n_imu_;
     return;
   }
+  last_force_ = static_cast<double>(d.az);
   if (est_t_us_) {
     const auto diff = static_cast<std::int32_t>(p.t_us - *est_t_us_);
     if (diff <= 0) { ++c_.non_monotonic_imu; return; }
     const double dt = diff * 1e-6;
-    if (dt <= cfg_.max_predict_dt_s) kf_.predict(dt, static_cast<double>(d.az));
+    if (dt <= cfg_.max_predict_dt_s) kf_.predict(dt, last_force_);
     else kf_.inflate(dt * dt * 100.0, dt * 10.0);  // long gap: forget, do not integrate
   }
   est_t_us_ = p.t_us;
 }
 
-void Pipeline::on_baro(const Packet&, const BaroData& d, double now) {
+void Pipeline::advance_to(std::uint32_t t_us) {
+  if (!est_t_us_) return;
+  const auto diff = static_cast<std::int32_t>(t_us - *est_t_us_);
+  if (diff <= 0) return;
+  const double dt = diff * 1e-6;
+  if (dt <= cfg_.max_predict_dt_s) kf_.predict(dt, last_force_);
+  else kf_.inflate(dt * dt * 100.0, dt * 10.0);
+  est_t_us_ = t_us;
+}
+
+void Pipeline::on_baro(const Packet& p, const BaroData& d, double now) {
   const bool ok = std::isfinite(d.pressure_pa) && std::isfinite(d.temp_c) &&
                   d.pressure_pa >= 10000.0f && d.pressure_pa <= 120000.0f &&
                   d.temp_c > -80.0f && d.temp_c < 100.0f;
@@ -75,10 +88,11 @@ void Pipeline::on_baro(const Packet&, const BaroData& d, double now) {
     ++cal_n_baro_;
     return;
   }
+  advance_to(p.t_us);
   kf_.update_alt(height_from_pressure(static_cast<double>(d.pressure_pa), p0_), cfg_.est.sigma_baro);
 }
 
-void Pipeline::on_gps(const Packet&, const GpsData& d) {
+void Pipeline::on_gps(const Packet& p, const GpsData& d) {
   const bool ok = std::isfinite(d.alt_m) && std::isfinite(d.vel_down_mps) &&
                   std::fabs(d.alt_m) < 30000.0f && std::fabs(d.vel_down_mps) < 1000.0f &&
                   std::abs(d.lat_e7) <= 900000000 && std::abs(d.lon_e7) <= 1800000000;
@@ -94,6 +108,7 @@ void Pipeline::on_gps(const Packet&, const GpsData& d) {
     return;
   }
   if (!cal_done_) return;
+  advance_to(p.t_us);
   kf_.update_alt(static_cast<double>(d.alt_m) - *gps_ref_, cfg_.est.sigma_gps_alt);
   kf_.update_vel(-static_cast<double>(d.vel_down_mps), cfg_.est.sigma_gps_vel);
 }
