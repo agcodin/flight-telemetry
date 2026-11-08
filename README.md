@@ -18,11 +18,13 @@ Everything here runs on a simulator. There is no hardware, no real radio and no 
       v
  Pipeline
    |- range checks (NaN, inf, out of range) -> consecutive-bad counter
+   |- abort command (level input)            -> SAFE
    |- receive-time watchdogs per sensor      -> timeout flags
    |- ground calibration (baro reference pressure, accel bias, GPS reference)
    |- AltitudeKf  [altitude, velocity, accel bias]; IMU = input, baro + GPS = measurements
+   |               (baro/GPS first carry the state forward to their timestamp with the last IMU force)
    '- IMU specific-force EMA
-      |  FsmInput {t, alt, vel, force, cal_done, arm_cmd, timeouts, bad_data}
+      |  FsmInput {t, alt, vel, force, cal_done, arm_cmd, abort_cmd, timeouts, bad_data}
       v
  FlightFsm  PREFLIGHT -> ARMED -> BOOST -> COAST -> DESCENT -> LANDED
                  any pre-landing state --fault--> SAFE
@@ -39,10 +41,11 @@ Everything here runs on a simulator. There is no hardware, no real radio and no 
 | `include/ft/pipeline.hpp`, `src/pipeline.cpp` | validation, watchdogs, calibration, glue |
 | `include/ft/flight.hpp`, `src/flight.cpp` | closed-loop flight runner and error scoring |
 | `apps/flight_sim.cpp` | CLI, single flights, CSV trace, batch `--eval` |
-| `tests/` | unit, end-to-end and fault-injection tests (58 cases) |
+| `tests/` | unit, end-to-end and fault-injection tests (67 cases) |
 | `fuzz/parser_fuzz.cpp` | random-bytes harness plus a libFuzzer entry point |
-| `python/tune_estimator.py` | noise-parameter fit |
-| `params/tuned.txt`, `results/tuning_results.json` | output of the fit |
+| `python/tune_estimator.py` | noise-parameter fit (one training set) |
+| `python/report_results.py` | five independent fits, scored per flight on the same held-out seeds |
+| `params/tuned.txt`, `results/tuning_results.json`, `results/multiseed_results.json` | outputs of the two scripts |
 
 ## Wire format
 
@@ -86,10 +89,10 @@ Every threshold below must hold continuously for its hold time, so one noisy sam
 | BOOST to COAST | specific force below 0.5 g for 0.1 s |
 | COAST to DESCENT | estimated velocity at or below 0 for 0.5 s |
 | DESCENT to LANDED | estimated height at or below 10 m and speed below 2 m/s for 2 s |
-| any state except LANDED and SAFE, to SAFE | IMU silent for 0.5 s, baro silent for 1 s, or 3 consecutive invalid IMU or baro samples |
-| SAFE to PREFLIGHT | reset command, no active fault, vehicle on the ground |
+| any state except LANDED and SAFE, to SAFE | abort command, IMU silent for 0.5 s, baro silent for 1 s, or 3 consecutive invalid IMU or baro samples (checked in that priority order) |
+| SAFE to PREFLIGHT | reset command, no active fault, abort released, vehicle on the ground |
 
-SAFE is latched. LANDED is terminal and ignores later faults. GPS is advisory, so a GPS dropout or invalid GPS value drops that sample and never causes SAFE. SAFE in flight only records the fault. This project does not model a recovery response such as deploying a parachute.
+SAFE is latched. LANDED is terminal and ignores later faults. GPS is advisory, so a GPS dropout or invalid GPS value drops that sample and never causes SAFE. SAFE in flight only records the fault, and an abort changes the mode but not the simulated vehicle, which keeps flying the same profile. This project does not model a recovery response such as cutting thrust or deploying a parachute.
 
 ## Build and test
 
@@ -117,14 +120,16 @@ Run a flight and refit the filter:
 ```bash
 ./build/flight_sim --seed 1 --params params/tuned.txt --trace flight.csv
 ./build/flight_sim --eval 101 140 --params params/tuned.txt     # batch RMSE over seeds
+./build/flight_sim --eval 101 140 --per-flight                   # one line per flight
 python3 python/tune_estimator.py                                 # needs numpy
+(cd python && python3 report_results.py ../build/flight_sim)     # five independent fits
 ```
 
 ## Measured results
 
 All numbers come from the macOS arm64 build above. The "harsh" link drops 3% of frames, flips 1 to 3 bits in 2%, truncates 1%, duplicates 2%, delays 2% behind the next frame and inserts garbage before 0.5%. These rates are chosen to stress the parser and do not come from any real radio.
 
-### Nominal flight (seed 1, harsh link)
+### Nominal flight (seed 1, harsh link, fitted parameters)
 
 The simulated vehicle burns for 2.5 s at 60 m/s^2 net acceleration, coasts to a 1334.7 m apogee at t = 23.80 s, free falls 2 s, descends under a parachute at about 8 m/s, and touches down at t = 187.99 s.
 
@@ -133,58 +138,75 @@ The simulated vehicle burns for 2.5 s at 60 m/s^2 net acceleration, coasts to a 
 | Launch | 6.000 s | ARMED to BOOST at 6.115 s | 0.115 s |
 | Burnout | 8.500 s | BOOST to COAST at 8.710 s | 0.210 s |
 | Apogee | 23.80 s | COAST to DESCENT at 24.315 s | 0.52 s |
-| Touchdown | 187.99 s | DESCENT to LANDED at 190.025 s | 2.04 s |
+| Touchdown | 187.99 s | DESCENT to LANDED at 190.045 s | 2.06 s |
 
-Seeds 2 and 3 are within 0.03 s of these numbers for BOOST, COAST and DESCENT. The mode sequence ARMED, BOOST, COAST, DESCENT, LANDED came out correctly in all 40 harsh-link flights with seeds 101 to 140 for naive, fitted and oracle parameters.
+Seeds 2 and 3 are within 0.03 s of these numbers for BOOST, COAST and DESCENT and give LANDED at 190.045 s. The mode sequence ARMED, BOOST, COAST, DESCENT, LANDED came out correctly in all 40 harsh-link flights with seeds 101 to 140, for baseline, oracle and every fitted parameter set.
 
-On that harsh link in seed 1 the parser received 25,087 frames' worth of traffic (820,164 bytes sent) and delivered 23,187 packets (92.4%), after rejecting 597 CRC failures, 67 bad headers, 454 duplicates and 436 stale packets, with 1,464 sequence gaps left unfilled.
+On the harsh link in seed 1 the sender emitted 25,087 frames (820,164 bytes). The parser delivered 23,187 packets (92.4%) after rejecting 597 CRC failures, 67 bad headers, 454 duplicates and 436 stale packets, with 1,464 sequence gaps left unfilled.
 
 ### Estimator accuracy and the tuning step
 
-The filter has five noise parameters. `python/tune_estimator.py` runs Nelder-Mead in log10 space against `flight_sim --eval`, minimising RMSE against simulator truth on 16 training flights (seeds 1 to 16). It used 93 objective evaluations and about 13 seconds. Results below are on 40 held-out flights (seeds 101 to 140), harsh link.
+The filter has five noise parameters. The fit runs Nelder-Mead in log10 space against `flight_sim --eval`, minimising RMSE against simulator truth on 16 training flights, and is then scored on held-out flights. All scoring below uses the same 40 held-out seeds (101 to 140) on the harsh link, which the fit never saw.
 
 - **Baseline** is the untuned default, every sigma set to 1.0.
-- **Tuned** is the fitted result in `params/tuned.txt`.
+- **Tuned** is a fitted result. `params/tuned.txt` is the fit on training seeds 1 to 16 (124 objective evaluations).
 - **Oracle** is the filter given the simulator's true noise values converted by hand. It is a reference point, not something a real system would have.
+
+Single fit (`python/tune_estimator.py`, pooled RMSE over the 40 flights):
 
 | Held-out, noise x1 | RMSE alt | RMSE vel | Worst alt error | Worst vel error |
 |---|---|---|---|---|
-| Baseline | 0.403 m | 0.422 m/s | 1.70 m | 2.41 m/s |
-| Tuned | 0.210 m | 0.055 m/s | 0.86 m | 1.36 m/s |
-| Oracle | 0.209 m | 0.057 m/s | 1.20 m | 1.35 m/s |
+| Baseline | 0.401 m | 0.420 m/s | 1.68 m | 2.40 m/s |
+| Tuned | 0.208 m | 0.052 m/s | 0.85 m | 1.38 m/s |
+| Oracle | 0.206 m | 0.053 m/s | 1.20 m | 1.38 m/s |
 
-| Held-out, noise x2 (sensors twice as noisy, parameters not refit) | RMSE alt | RMSE vel | Worst alt error | Worst vel error |
-|---|---|---|---|---|
-| Baseline | 0.804 m | 0.843 m/s | 3.42 m | 4.82 m/s |
-| Tuned | 0.414 m | 0.096 m/s | 1.62 m | 1.37 m/s |
-| Oracle (scaled x2) | 0.406 m | 0.093 m/s | 1.70 m | 1.35 m/s |
+At twice the sensor noise, without refitting, baseline was 0.802 m and 0.841 m/s, tuned 0.411 m and 0.093 m/s, and oracle (scaled x2) 0.403 m and 0.090 m/s.
 
-Fitting cut altitude RMSE by 48% and velocity RMSE by 87% at the noise level it was fit on, and by 49% and 89% at double noise. Fitted values were `sigma_accel` 0.61, `sigma_bias` 0.0054, `sigma_baro` 2.57, `sigma_gps_alt` 15.6 and `sigma_gps_vel` 0.54. They land near the oracle in overall error, but individual parameters differ (the fit mostly ignores GPS altitude). That suggests the five parameters are only loosely identified from RMSE alone. The search was run once from one starting point, so I cannot say the result is the global optimum.
+Five independent fits (`python/report_results.py`). Each fit trains on its own 16 seeds (1001 to 1016, 2001 to 2016, up to 5001 to 5016) and is scored on the same 40 held-out flights. "Spread" for fitted rows is the sample standard deviation across the five fits. Per-flight spread is the standard deviation of RMSE across the 40 flights.
 
-The largest velocity error in the fitted runs (1.36 m/s, seed 136) happens right after burnout at t = 8.5 s. I did not investigate it further.
+| Held-out, noise x1 | Altitude RMSE (m) | Velocity RMSE (m/s) |
+|---|---|---|
+| Baseline, pooled | 0.401 | 0.421 |
+| Baseline, per flight (mean +- sd) | 0.396 +- 0.063 | 0.420 +- 0.017 |
+| Oracle, pooled | 0.206 | 0.053 |
+| Tuned, pooled, mean +- sd over 5 fits | 0.206 +- 0.002 (range 0.203 to 0.209) | 0.054 +- 0.001 (range 0.052 to 0.056) |
+| Tuned, per flight (mean +- sd, all 200 flights) | 0.196 +- 0.065 | 0.051 +- 0.018 |
+| Improvement over baseline, per fit | 48.0% to 49.3% | 86.8% to 87.6% |
+
+Worst single-flight errors across the 40 held-out flights were 0.81 to 1.04 m and 1.36 to 1.38 m/s for the five fits, against 1.68 m and 2.40 m/s for the baseline.
+
+The fitted error is stable but the fitted parameters are not. Across the five fits `sigma_accel` was 0.52 +- 0.32, `sigma_bias` 0.0050 +- 0.0054, `sigma_baro` 3.2 +- 1.2, `sigma_gps_alt` 25 +- 19 and `sigma_gps_vel` 0.75 +- 0.23, against oracle values of 0.15, 0.002, 1.2, 3.0 and 0.25. The fit reaches oracle-level error without recovering the true noise values, so the five parameters are only loosely identified by RMSE alone (the fit mostly ignores GPS altitude). Each fit used one starting point, so none is shown to be a global optimum.
+
+The largest velocity error in the fitted runs (about 1.4 m/s) happens right after burnout at t = 8.5 s. I did not investigate it further.
 
 ### Stated bounds checked by the tests
 
 | Test | Bound | Measured worst case |
 |---|---|---|
-| Naive params, harsh link, seeds 1 to 10 | RMSE < 1.0 m and 1.0 m/s, max < 4 m and 4 m/s | max 1.70 m and 2.41 m/s over seeds 101 to 140 |
-| Fitted params, harsh link, seeds 201 to 210 (unseen) | RMSE < 0.4 m and 0.15 m/s, max < 2 m and 3 m/s | RMSE 0.21 m and 0.055 m/s, max 0.86 m and 1.36 m/s over seeds 101 to 140 |
+| Baseline params, harsh link, seeds 1 to 10 | RMSE < 1.0 m and 1.0 m/s, max < 4 m and 4 m/s | max 1.68 m and 2.40 m/s over seeds 101 to 140 |
+| Fitted params (`params/tuned.txt`), harsh link, seeds 201 to 210 (unseen) | RMSE < 0.4 m and 0.15 m/s, max < 2 m and 3 m/s | RMSE 0.208 m and 0.052 m/s, max 0.85 m and 1.38 m/s over seeds 101 to 140 |
+| Baseline params, 0.3 s IMU gap in coast, seed 3 | max < 2.5 m and 3 m/s | 1.18 m and 1.58 m/s for seed 3 (seeds 1 to 5: 1.18 to 1.59 m, 1.44 to 1.78 m/s) |
 
 The bounds are roughly twice the measured worst case. They detect regressions, they are not derived from theory.
 
-### Tests and sanitizers
+### Tests, sanitizers and fuzzing
 
-- 58 test cases pass in the Release build and in the ASan + UBSan build. Mutating the FSM hold timer or the duplicate check made the suite fail, so the tests do detect those faults.
+- 67 test cases pass in the Release build and in the ASan + UBSan build. Mutating the FSM hold timer or the duplicate check made the suite fail, so the tests do detect those faults.
 - Parser tests cover truncation, CRC corruption, bad length, duplicates, out-of-order, sequence wraparound, sender restart, false sync inside payloads, byte-at-a-time feeding and byte accounting.
-- FSM tests cover every forward transition, the disarm path, short-spike rejection, each of PREFLIGHT, ARMED, BOOST, COAST and DESCENT going to SAFE on each of the three fault types, SAFE latching, guarded reset, and LANDED ignoring faults.
-- End-to-end fault tests inject IMU and baro dropouts and bad values at known times and check the SAFE reason and the timing against the watchdog limits.
-- Fuzz, ASan + UBSan, `parser_fuzz 100000 1`: 100,000 inputs (42.1 MB) with no crash, sanitizer report or invariant violation. The inputs reached 671,579 delivered packets, 112,344 CRC errors, 247,297 bad headers, 1,676 duplicates, 3,765 stale packets and 240,154 sequence restarts. Checked invariants are bounded buffering, exact byte accounting, round-trip of every delivered packet, and identical output whether the data arrives whole, byte by byte or in 7-byte chunks.
+- FSM tests cover every forward transition, the disarm path, short-spike rejection, each of PREFLIGHT, ARMED, BOOST, COAST and DESCENT going to SAFE on abort and on each of the three fault types, SAFE latching, guarded reset, and LANDED ignoring faults and aborts.
+- End-to-end tests cover the nominal sequence and timing, and a second set of profiles with injected events and exact mode sequences asserted: abort during BOOST (ARMED, BOOST, SAFE with reason abort, at the commanded time), abort on the pad, an abort after landing being ignored, IMU dropout during COAST (ARMED, BOOST, COAST, SAFE with reason imu_timeout, asserted to occur 0.4 to 0.9 s after the dropout starts), baro dropout during COAST, IMU or baro bad values, and a 0.3 s IMU gap that must not cause SAFE.
+- Fuzz, ASan + UBSan, `parser_fuzz 100000 1`: 100,000 inputs (42.1 MB) with no crash, sanitizer report or invariant violation. The inputs reached 671,579 delivered packets, 112,344 CRC errors, 247,297 bad headers, 1,676 duplicates, 3,765 stale packets and 240,154 sequence restarts. Checked invariants are bounded buffering, exact byte accounting, round-trip of every delivered packet, and identical output whether the data arrives whole, byte by byte or in 7-byte chunks. A second run, `parser_fuzz 30000 7`, also passed. The parser source did not change after the 100,000-input run.
+
+### A bug the added tests found
+
+The first version of the 0.3 s IMU-gap test failed. While IMU packets were missing, baro and GPS updates were applied to a filter state that had stopped advancing, so the 150 m/s climb produced innovation errors of up to 7.4 m in altitude and 8.2 m/s in velocity. The pipeline now carries the filter forward to each baro or GPS timestamp using the last IMU force before applying the update. With that change the same flights stay under 1.6 m and 1.8 m/s. The fitted parameters were regenerated after the change, and every fitted number in this README is from after it.
 
 ## Limitations
 
 - The simulator is one-dimensional vertical motion with no drag, no wind, no attitude and no thrust curve. The barometer model is the same ISA formula the estimator inverts, so there is no model mismatch there. Real accuracy would be worse.
 - Calibration assumes the vehicle is stationary for the first two seconds and does not check that it is.
-- Sensor measurements are applied at the filter's current time, with no latency compensation.
+- Baro and GPS measurements are applied after a zero-order-hold carry-forward, so latency in the sensor itself is not compensated.
 - Tuning uses simulator truth. On a vehicle you would need a reference trajectory, for example from a better sensor or a recorded flight.
 - The corruption model flips at most 3 bits per frame. CRC-16 detects all such errors at these frame lengths, so the end-to-end tests never see a corrupted frame pass the CRC. The fuzz harness covers arbitrary byte patterns separately.
-- The CI workflow in `.github/workflows/ci.yml` builds on Linux and macOS, runs the sanitizer build and re-runs the tuning. It has not been run yet, because nothing has been pushed to GitHub.
+- Fuzzing is the self-contained random harness. The libFuzzer entry point (`-DFT_LIBFUZZER=ON`) has not been built or run.
+- CI: `.github/workflows/ci.yml` has not run on GitHub because nothing is pushed. I ran its exact commands locally on macOS from a clean `git archive` checkout (Release build and tests, ASan + UBSan build and tests, `parser_fuzz 30000 7`, the tuning script) and all passed. `act` and Docker are not installed here, so the Ubuntu runner and GCC are untested. Missing standard headers that libstdc++ needs were added after reading the code, without a Linux compile to confirm.
