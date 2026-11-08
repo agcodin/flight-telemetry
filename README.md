@@ -1,5 +1,7 @@
 # flight-telemetry
 
+[![ci](https://github.com/agcodin/flight-telemetry/actions/workflows/ci.yml/badge.svg)](https://github.com/agcodin/flight-telemetry/actions/workflows/ci.yml)
+
 A small flight-software-style project in C++20. A simulated rocket sends IMU, barometer and GPS packets over a lossy link. A receiver parses the byte stream, estimates altitude and vertical velocity with a Kalman filter, and drives a flight-mode state machine. A Python script fits the filter's noise parameters from simulated flights.
 
 Everything here runs on a simulator. There is no hardware, no real radio and no real flight data. Every number in this README comes from a run of the code in this repository, and the commands to repeat each run are listed below.
@@ -209,4 +211,4 @@ The first version of the 0.3 s IMU-gap test failed. While IMU packets were missi
 - Tuning uses simulator truth. On a vehicle you would need a reference trajectory, for example from a better sensor or a recorded flight.
 - The corruption model flips at most 3 bits per frame. CRC-16 detects all such errors at these frame lengths, so the end-to-end tests never see a corrupted frame pass the CRC. The fuzz harness covers arbitrary byte patterns separately.
 - Fuzzing is the self-contained random harness. The libFuzzer entry point (`-DFT_LIBFUZZER=ON`) has not been built or run.
-- CI: `.github/workflows/ci.yml` has not run on GitHub because nothing is pushed. I ran its exact commands locally on macOS from a clean `git archive` checkout (Release build and tests, ASan + UBSan build and tests, `parser_fuzz 30000 7`, the tuning script) and all passed. `act` and Docker are not installed here, so the Ubuntu runner and GCC are untested. Missing standard headers that libstdc++ needs were added after reading the code, without a Linux compile to confirm.
+- CI: the first GitHub Actions run (commit 74768ff, run 42533663296) passed all four jobs: build and test on ubuntu-latest and macos-latest, the ASan + UBSan build with `parser_fuzz 30000 7`, and the tuning re-run. That run only shows the jobs exit successfully. I did not compare its tuning output to the committed numbers.
