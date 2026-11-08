@@ -8,13 +8,18 @@
 namespace ft {
 
 bool EstimatorParams::parse(const std::string& text) {
-  std::string s = text;
-  for (char& c : s) if (c == ',') c = '\n';
-  std::istringstream in(s);
-  std::string line;
-  while (std::getline(in, line)) {
+  // Drop comment lines first, so commas inside a comment are not read as separators.
+  std::istringstream lines(text);
+  std::string line, s;
+  while (std::getline(lines, line)) {
     const auto first = line.find_first_not_of(" \t\r");
     if (first != std::string::npos && line[first] == '#') continue;
+    s += line;
+    s += '\n';
+  }
+  for (char& c : s) if (c == ',') c = '\n';
+  std::istringstream in(s);
+  while (std::getline(in, line)) {
     const auto eq = line.find('=');
     if (eq == std::string::npos) {
       if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
