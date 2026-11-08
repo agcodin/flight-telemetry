@@ -72,7 +72,7 @@ Little endian. One sequence counter is shared by all sensors.
 | Missing sequence numbers | counted in `seq_missing` |
 | Jump of more than 1000 in either direction | treated as a sender restart and accepted |
 
-Late packets are dropped on purpose because the estimator needs time-ordered data. There is no reorder buffer. The parser holds fewer than 76 bytes between calls.
+Late packets are dropped on purpose because the estimator needs time-ordered data. There is no reorder buffer. The parser holds fewer than 36 bytes (the largest frame) between calls.
 
 ## Flight modes
 
@@ -167,7 +167,7 @@ The largest velocity error in the fitted runs (1.36 m/s, seed 136) happens right
 
 | Test | Bound | Measured worst case |
 |---|---|---|
-| Naive params, harsh link, seeds 1 to 10 | RMSE < 1.0 m and 1.0 m/s, max < 4 m and 4 m/s | max 2.0 m/s over 40 seeds |
+| Naive params, harsh link, seeds 1 to 10 | RMSE < 1.0 m and 1.0 m/s, max < 4 m and 4 m/s | max 1.70 m and 2.41 m/s over seeds 101 to 140 |
 | Fitted params, harsh link, seeds 201 to 210 (unseen) | RMSE < 0.4 m and 0.15 m/s, max < 2 m and 3 m/s | RMSE 0.21 m and 0.055 m/s, max 0.86 m and 1.36 m/s over seeds 101 to 140 |
 
 The bounds are roughly twice the measured worst case. They detect regressions, they are not derived from theory.
