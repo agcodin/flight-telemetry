@@ -8,6 +8,10 @@ Everything here runs on a simulator. There is no hardware, no real radio and no 
 
 ## Architecture
 
+![Data flow from simulated sensors to the flight-mode state machine](docs/architecture.svg)
+
+The same flow in more detail:
+
 ```
  SensorSim (truth model + IMU 100 Hz, baro 25 Hz, GPS 5 Hz, noise, bias walk)
       |  one frame per sample: sync | type | len | seq | t_us | payload | CRC16
@@ -48,6 +52,12 @@ Everything here runs on a simulator. There is no hardware, no real radio and no 
 | `python/tune_estimator.py` | noise-parameter fit (one training set) |
 | `python/report_results.py` | five independent fits, scored per flight on the same held-out seeds |
 | `params/tuned.txt`, `results/tuning_results.json`, `results/multiseed_results.json` | outputs of the two scripts |
+
+## Flight-mode transitions
+
+![Flight-mode state machine](docs/modes.svg)
+
+The exact rules are in the table under Flight modes below.
 
 ## Wire format
 
