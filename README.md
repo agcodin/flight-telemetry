@@ -6,6 +6,21 @@ A small flight-software-style project in C++20. A simulated rocket sends IMU, ba
 
 Everything here runs on a simulator. There is no hardware, no real radio and no real flight data. Every number in this README comes from a run of the code in this repository, and the commands to repeat each run are listed below.
 
+## At a glance
+
+- **What it shows:** binary telemetry framing with CRC and sequence numbers, a parser that survives garbage, truncation, duplicates and reordering, a Kalman filter fed by IMU, barometer and GPS, and a flight-mode state machine with fault handling.
+- **Estimator result:** fitting its five noise parameters on simulated flights cut held-out altitude RMSE from 0.401 m to 0.206 m and velocity RMSE from 0.421 m/s to 0.054 m/s (mean over five independent fits, 40 held-out flights, details below).
+- **Checks:** 67 tests in Release and under ASan + UBSan, a 100,000-input parser fuzz run with no violations, and CI on Linux and macOS.
+- **Not shown:** anything on real hardware or real flight data. See Limitations and What I would do next.
+
+Try it in about a minute (needs CMake 3.20+ and a C++20 compiler):
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
+ctest --test-dir build --output-on-failure
+./build/flight_sim --seed 1 --params params/tuned.txt     # prints the mode changes and estimator error
+```
+
 ## Architecture
 
 ![Data flow from simulated sensors to the flight-mode state machine](docs/architecture.svg)
@@ -222,3 +237,16 @@ The first version of the 0.3 s IMU-gap test failed. While IMU packets were missi
 - The corruption model flips at most 3 bits per frame. CRC-16 detects all such errors at these frame lengths, so the end-to-end tests never see a corrupted frame pass the CRC. The fuzz harness covers arbitrary byte patterns separately.
 - Fuzzing is the self-contained random harness. The libFuzzer entry point (`-DFT_LIBFUZZER=ON`) has not been built or run.
 - CI: the first GitHub Actions run (commit 74768ff, run 42533663296) passed all four jobs: build and test on ubuntu-latest and macos-latest, the ASan + UBSan build with `parser_fuzz 30000 7`, and the tuning re-run. That run only shows the jobs exit successfully. I did not compare its tuning output to the committed numbers.
+
+## What I would do next
+
+These are gaps I know about, not a roadmap I have started.
+
+- Replace the 1-D simulator with one that has drag, a thrust curve, wind and attitude, and check whether the filter and mode thresholds still hold. The barometer model currently matches the estimator exactly, which flatters the accuracy numbers.
+- Handle the velocity error just after burnout (about 1.4 m/s), which I have not diagnosed.
+- Add a real response to SAFE in flight. Today it only records the fault, and an abort does not change the simulated vehicle.
+- Check that the vehicle is stationary during ground calibration instead of assuming it.
+- Make the five filter parameters better identified. The five fits agree on error but not on parameter values, so the fit would need a regularised or lower-dimensional search.
+- Build and run the libFuzzer target on a clang that ships libFuzzer, and keep a corpus, instead of relying only on the random harness.
+- Compare the CI tuning job's output to the committed results and fail when they differ.
+- Add a LICENSE file. The repository has none yet.
