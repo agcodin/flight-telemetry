@@ -68,12 +68,6 @@ The same flow in more detail:
 | `python/report_results.py` | five independent fits, scored per flight on the same held-out seeds |
 | `params/tuned.txt`, `results/tuning_results.json`, `results/multiseed_results.json` | outputs of the two scripts |
 
-## Flight-mode transitions
-
-![Flight-mode state machine](docs/modes.svg)
-
-The exact rules are in the table under Flight modes below.
-
 ## Wire format
 
 Little endian. One sequence counter is shared by all sensors.
@@ -105,6 +99,8 @@ Little endian. One sequence counter is shared by all sensors.
 Late packets are dropped on purpose because the estimator needs time-ordered data. There is no reorder buffer. The parser holds fewer than 36 bytes (the largest frame) between calls.
 
 ## Flight modes
+
+![Flight-mode state machine](docs/modes.svg)
 
 Every threshold below must hold continuously for its hold time, so one noisy sample never changes the mode.
 
