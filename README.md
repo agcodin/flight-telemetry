@@ -6,6 +6,10 @@ A small flight-software-style project in C++20. A simulated rocket sends IMU, ba
 
 Everything here runs on a simulator. There is no hardware, no real radio and no real flight data. Every number in this README comes from a run of the code in this repository, and the commands to repeat each run are listed below.
 
+**Live demo: <https://agcodin.github.io/flight-telemetry/>.** It runs the same C++ receiver in the browser as WebAssembly, on a simulated flight, and lets you damage the link while it flies.
+
+[![Ground-station page during a simulated flight. The link has been set to lose 60% of frames and flip bits in 30%, and the estimate still follows the simulator truth.](docs/ground-station.png)](https://agcodin.github.io/flight-telemetry/)
+
 ## At a glance
 
 - **What it shows:** binary telemetry framing with CRC and sequence numbers, a parser that survives garbage, truncation, duplicates and reordering, a Kalman filter fed by IMU, barometer and GPS, and a flight-mode state machine with fault handling.
@@ -62,6 +66,7 @@ The same flow in more detail:
 | `include/ft/pipeline.hpp`, `src/pipeline.cpp` | validation, watchdogs, calibration, glue |
 | `include/ft/flight.hpp`, `src/flight.cpp` | closed-loop flight runner and error scoring |
 | `apps/flight_sim.cpp` | CLI, single flights, CSV trace, batch `--eval` |
+| `wasm/`, `web/` | browser build of the receiver, the ground-station page and the test that compares both builds |
 | `tests/` | unit, end-to-end and fault-injection tests (67 cases) |
 | `fuzz/parser_fuzz.cpp` | random-bytes harness plus a libFuzzer entry point |
 | `python/tune_estimator.py` | noise-parameter fit (one training set) |
@@ -147,6 +152,27 @@ Run a flight and refit the filter:
 python3 python/tune_estimator.py                                 # needs numpy
 (cd python && python3 report_results.py ../build/flight_sim)     # five independent fits
 ```
+
+## Browser build
+
+The page at the top of this README runs the simulator, channel, parser, filter and state machine from `src/`, compiled with Emscripten and not modified. The filter uses the values in `params/tuned.txt`, which are compiled in.
+
+- `wasm/binding.cpp` is a C interface that steps the flight in 5 ms ticks. It repeats the loop in `run_flight()` so that the page can stop between ticks, change the link and read the state.
+- `web/` holds the page, in plain JavaScript with canvas plots and no framework.
+- `wasm/parity_test.mjs` flies 29 cases through the WASM build and the native build. The cases cover 24 seeded flights on the harsh or clean link, two badly damaged links and three sensor faults. Mode order, SAFE reasons and all parser counts must be identical. Transition times may differ by one tick, and the RMSE and maximum errors by 0.001 m or m/s, for reasons given at the top of that file. On my machine (macOS arm64, Emscripten 7.0.2) the times were identical and the errors differed by less than 1e-12.
+
+Changing the link during a flight starts a new `Channel` with the new rates, so a frame the old one was holding back is lost. The simulator supports one sensor fault per flight, and the page has the same limit.
+
+Building it needs Emscripten and Node 22.7 or newer:
+
+```bash
+emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release
+cmake --build build-wasm --target site
+node wasm/parity_test.mjs build-wasm/site build/wasm/ft_native_reference   # needs the native build above
+python3 -m http.server -d build-wasm/site 8000                             # then open http://localhost:8000
+```
+
+The `pages` workflow repeats the build and the comparison on Linux for every push, and deploys the page from `main` only if they pass.
 
 ## Measured results
 
