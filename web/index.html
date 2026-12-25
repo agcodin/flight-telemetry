@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight telemetry ground station (simulated)</title>
+<meta name="description" content="A C++20 telemetry receiver running in the browser. It parses a damaged byte stream from a simulated rocket, estimates altitude and velocity, and tracks the flight mode.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 14 7 3l3 6 5 5' fill='none' stroke='%231f6fd0' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Flight telemetry ground station</h1>
+  <p><strong>Everything on this page is simulated.</strong> There is no rocket, no radio and no real flight data.
+  The C++20 receiver from <a href="https://github.com/agcodin/flight-telemetry">agcodin/flight-telemetry</a>
+  runs here as WebAssembly. It reads bytes from a simulated flight over a link you can damage while it flies.</p>
+</header>
+
+<div class="bar" role="group" aria-label="Playback">
+  <button id="play" class="primary" type="button" disabled>Play</button>
+  <button id="restart" type="button" disabled>Restart</button>
+  <label>Speed
+    <select id="speed">
+      <option value="0.5">0.5x</option><option value="1">1x</option><option value="2" selected>2x</option>
+      <option value="5">5x</option><option value="10">10x</option><option value="30">30x</option>
+    </select>
+  </label>
+  <label class="seed">Seed <input id="seed" type="number" inputmode="numeric" min="0" max="4294967295" step="1" value="1"></label>
+  <span class="clock"><span id="mode" class="mode">LOADING</span> <span id="clock">t = 0.0 s</span></span>
+</div>
+<p id="status" role="status">Loading the receiver.</p>
+<noscript><p>This page needs JavaScript and WebAssembly to run the receiver.</p></noscript>
+
+<main>
+  <section class="plots" aria-label="Flight plots">
+    <div class="plothead">
+      <ul class="legend" aria-label="Legend">
+        <li><i class="k truth"></i>Simulator truth</li>
+        <li><i class="k est"></i>Estimate</li>
+        <li><i class="k held"></i>Estimate, no new data</li>
+        <li><i class="k band"></i>Filter's own 2 sigma band</li>
+        <li><i class="k baro"></i>Barometer reading</li>
+        <li><i class="k gps"></i>GPS reading</li>
+      </ul>
+      <label>View
+        <select id="view">
+          <option value="all">Whole flight</option><option value="last">Last 20 s</option><option value="first">First 30 s</option>
+        </select>
+      </label>
+    </div>
+    <figure class="timeline">
+      <figcaption>Flight mode <span>decided by the receiver</span></figcaption>
+      <canvas id="p-mode" tabindex="0" role="slider" aria-label="Time cursor for all plots" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+    </figure>
+    <div class="grid">
+      <figure><figcaption>Altitude <span>m above the pad</span></figcaption><canvas id="p-alt" role="img" aria-label="Altitude in metres against time"></canvas></figure>
+      <figure><figcaption>Vertical velocity <span>m/s, up is positive</span></figcaption><canvas id="p-vel" role="img" aria-label="Vertical velocity in metres per second against time"></canvas></figure>
+      <figure><figcaption>Altitude error <span>m, estimate or reading minus truth</span></figcaption><canvas id="p-erralt" role="img" aria-label="Altitude error in metres against time"></canvas></figure>
+      <figure><figcaption>Velocity error <span>m/s, estimate or reading minus truth</span></figcaption><canvas id="p-errvel" role="img" aria-label="Velocity error in metres per second against time"></canvas></figure>
+    </div>
+    <p class="note">Point at a plot, or focus the mode strip and use the arrow keys, to read values at any time. Readings that fall outside an axis are not drawn.</p>
+    <table class="values">
+      <caption id="values-at">Values now</caption>
+      <thead><tr><th></th><th scope="col">Estimate</th><th scope="col">2 sigma</th><th scope="col">Truth</th><th scope="col">Error</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Altitude, m</th><td id="v-h"></td><td id="v-sdh"></td><td id="v-th"></td><td id="v-eh"></td></tr>
+        <tr><th scope="row">Velocity, m/s</th><td id="v-v"></td><td id="v-sdv"></td><td id="v-tv"></td><td id="v-ev"></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <aside>
+    <section class="panel" aria-labelledby="h-damage">
+      <h2 id="h-damage">Damage the link</h2>
+      <div class="buttons">
+        <button type="button" data-preset="clean">Clean</button>
+        <button type="button" data-preset="harsh">Harsh</button>
+        <button type="button" data-preset="cut">Cut the link</button>
+      </div>
+      <div id="sliders"></div>
+      <div class="buttons"><button type="button" id="burst">Send 500 garbage bytes</button></div>
+      <fieldset>
+        <legend>Sensor fault</legend>
+        <select id="f-sensor" aria-label="Sensor"><option value="imu">IMU</option><option value="baro">Barometer</option><option value="gps">GPS</option></select>
+        <select id="f-kind" aria-label="Kind of fault"><option value="dropout">goes silent</option><option value="badData">sends bad values</option></select>
+        <select id="f-time" aria-label="Duration"><option value="0.3">for 0.3 s</option><option value="3">for 3 s</option><option value="1000">until landing</option></select>
+        <button type="button" id="fault">Start fault</button>
+        <p class="note" id="fault-note">The simulator supports one sensor fault per flight.</p>
+      </fieldset>
+      <div class="buttons"><button type="button" id="abort">Send abort command</button></div>
+    </section>
+    <section class="panel" aria-labelledby="h-link">
+      <h2 id="h-link">Link statistics</h2>
+      <dl id="stats"></dl>
+    </section>
+  </aside>
+
+  <section class="panel bytes" aria-labelledby="h-bytes">
+    <h2 id="h-bytes">Raw bytes received</h2>
+    <p class="note">Newest bytes are at the end. <b class="sync">A5 5A</b> starts a valid frame, <s class="bad">7F</s> was skipped by the parser, and <span class="pending">00</span> belongs to a frame still arriving.</p>
+    <pre id="bytes"></pre>
+  </section>
+
+  <section class="panel log" aria-labelledby="h-log">
+    <h2 id="h-log">Flight log</h2>
+    <div class="scroll" tabindex="0" role="region" aria-label="Flight log table">
+    <table>
+      <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Detail</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>The simulator, lossy channel, parser, Kalman filter and mode logic are the repository's own C++ files compiled with Emscripten.
+  The filter uses the noise values fitted in <code>params/tuned.txt</code>. The motion is vertical only, with no drag or wind, and the barometer model matches the filter exactly, so a real flight would be harder.
+  The harsh setting was picked to stress the parser and does not describe a real radio.</p>
+</footer>
+</body>
+</html>
