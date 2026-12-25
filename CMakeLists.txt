@@ -50,3 +50,5 @@ if(FT_LIBFUZZER)
   target_link_options(parser_libfuzzer PRIVATE -fsanitize=fuzzer,address,undefined)
   target_link_libraries(parser_libfuzzer PRIVATE ft_core)
 endif()
+
+add_subdirectory(wasm)
